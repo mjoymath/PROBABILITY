@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>확률 수업 슬라이드</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root {
+    --bg: #14213d;
+    --bg2: #1d2e55;
+    --ink: #ffffff;
+    --soft: #b8c4e0;
+    --accent: #ffb703;
+    --coral: #ff6b6b;
+    --mint: #2ec4b6;
+    --card: rgba(255, 255, 255, 0.07);
+    --line: rgba(255, 255, 255, 0.15);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: radial-gradient(ellipse at 30% 20%, var(--bg2), var(--bg) 70%);
+    color: var(--ink);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  }
+
+  /* 1600x900 고정 무대를 화면 크기에 맞춰 확대/축소 */
+  .deck {
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 1600px; height: 900px;
+    transform-origin: center center;
+  }
+  .slide {
+    position: absolute; inset: 0;
+    padding: 64px 110px 80px;
+    display: flex; flex-direction: column;
+    opacity: 0; visibility: hidden;
+    transform: translateX(40px);
+    transition: opacity .45s, transform .45s, visibility .45s;
+  }
+  .slide.active { opacity: 1; visibility: visible; transform: none; }
+  .slide.prev { transform: translateX(-40px); }
+
+  .tag {
+    font-size: 30px; font-weight: 700; color: var(--accent);
+    letter-spacing: .06em; margin-bottom: 14px;
+  }
+  h1 { font-size: 120px; font-weight: 900; line-height: 1.1; }
+  h2 { font-size: 68px; font-weight: 800; margin-bottom: 36px; line-height: 1.2; }
+  p, li { font-size: 44px; line-height: 1.6; }
+  .soft { color: var(--soft); }
+  .hl { color: var(--accent); font-weight: 800; }
+  .hl2 { color: var(--mint); font-weight: 800; }
+  .hl3 { color: var(--coral); font-weight: 800; }
+  ul { list-style: none; }
+  ul li { padding-left: 56px; position: relative; margin-bottom: 18px; }
+  ul li::before {
+    content: ""; position: absolute; left: 8px; top: 26px;
+    width: 18px; height: 18px; border-radius: 50%; background: var(--accent);
+  }
+
+  .center { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .box {
+    background: var(--card); border: 2px solid var(--line);
+    border-radius: 28px; padding: 36px 48px;
+  }
+  .formula {
+    font-size: 64px; font-weight: 800; text-align: center;
+    display: flex; align-items: center; justify-content: center; gap: 28px;
+    flex-wrap: wrap;
+  }
+  .row { display: flex; gap: 40px; }
+  .row > * { flex: 1; }
+
+  /* 분수 */
+  .frac {
+    display: inline-flex; flex-direction: column; align-items: center;
+    vertical-align: middle; line-height: 1.15; margin: 0 6px;
+  }
+  .frac > span:first-child { border-bottom: 5px solid currentColor; padding: 0 12px 4px; }
+  .frac > span:last-child { padding: 4px 12px 0; }
+  p .frac { font-size: .9em; }
+
+  .dice { font-size: 130px; line-height: 1; letter-spacing: 12px; }
+  .dice .on { color: var(--accent); }
+  .dice .off { color: rgba(255,255,255,.3); }
+
+  /* 동전 실험 */
+  .sim { display: flex; gap: 44px; flex: 1; }
+  .sim-left { width: 520px; display: flex; flex-direction: column; gap: 14px; }
+  .sim-right { flex: 1; display: flex; flex-direction: column; }
+  .stat { font-size: 36px; display: flex; justify-content: space-between; }
+  .stat b { font-variant-numeric: tabular-nums; }
+  .big-ratio { font-size: 92px; font-weight: 900; color: var(--accent); font-variant-numeric: tabular-nums; line-height: 1; }
+  .btns { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .btn {
+    font: inherit; font-size: 32px; font-weight: 800;
+    color: var(--bg); background: var(--accent);
+    border: none; border-radius: 18px; padding: 12px 10px; cursor: pointer;
+    transition: transform .1s, filter .2s;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: scale(.97); }
+  .btn.ghost { background: transparent; color: var(--soft); border: 2px solid var(--line); }
+  canvas { width: 100%; flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 24px; }
+
+  /* 퀴즈 */
+  .q { font-size: 50px; font-weight: 700; line-height: 1.45; margin-bottom: 30px; }
+  .choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-bottom: 28px; }
+  .choice {
+    background: var(--card); border: 3px solid var(--line); border-radius: 24px;
+    height: 160px; display: flex; align-items: center; justify-content: center; gap: 18px;
+    font-size: 60px; font-weight: 800; transition: all .4s;
+  }
+  .choice small { font-size: 40px; color: var(--soft); font-weight: 700; }
+  .quiz.revealed .choice { opacity: .45; }
+
+  /* 학생 응답 막대 */
+  .choice { position: relative; overflow: hidden; }
+  .choice .cnt {
+    position: absolute; left: 0; right: 0; bottom: 16px; text-align: center;
+    font-size: 24px; font-weight: 700; color: var(--soft); opacity: 0; transition: opacity .4s;
+  }
+  .quiz.revealed .choice { font-size: 46px; padding-bottom: 34px; }
+  .quiz.revealed .choice small { font-size: 32px; }
+  .choice .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; opacity: 0; transition: opacity .4s; }
+  .choice .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s cubic-bezier(.2, .8, .2, 1); }
+  .quiz.revealed .choice .cnt, .quiz.revealed .choice .bar { opacity: 1; }
+  .quiz.revealed .choice.correct .cnt { color: var(--bg); }
+  .quiz.revealed .choice.correct .bar i { background: var(--bg); }
+  .live { color: var(--soft); font-weight: 600; }
+
+  /* 참여 QR */
+  .qr-box {
+    flex: none !important; background: #fff; border-radius: 28px; padding: 26px;
+    cursor: pointer; line-height: 0;
+  }
+  .qr-box img, .qr-box canvas { width: 380px !important; height: 380px !important; }
+  .qr-fallback { width: 380px; line-height: 1.4; color: #14213d; font-size: 18px; word-break: break-all; }
+  #net { font-weight: 700; }
+  .quiz.revealed .choice.correct {
+    opacity: 1; background: var(--mint); border-color: var(--mint); color: var(--bg);
+    transform: scale(1.06);
+  }
+  .quiz.revealed .choice.correct small { color: var(--bg); }
+  .reveal-btn {
+    align-self: center; font: inherit; font-size: 42px; font-weight: 800;
+    color: var(--bg); background: var(--accent); border: none; border-radius: 999px;
+    padding: 22px 64px; cursor: pointer;
+  }
+  .quiz.revealed .reveal-btn { display: none; }
+  .explain {
+    display: none; font-size: 34px; line-height: 1.6;
+    background: var(--card); border-left: 10px solid var(--mint);
+    border-radius: 18px; padding: 20px 36px;
+  }
+  .quiz.revealed .explain { display: block; animation: rise .5s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(20px); } }
+
+  /* 주사위 합 표 */
+  .sum-grid { display: grid; grid-template-columns: repeat(6, 34px); gap: 3px; margin-left: auto; }
+  .sum-grid div {
+    height: 34px; border-radius: 6px; background: rgba(255,255,255,.08);
+    display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700;
+  }
+  .sum-grid div.seven { background: var(--mint); color: var(--bg); }
+
+  /* ===== 모션 ===== */
+  .dice span { display: inline-block; }
+  .slide.active .m, .slide.active .m-left, .slide.active .m-zoom,
+  .slide.active .m-pop, .slide.active .m-dice {
+    animation-duration: .7s;
+    animation-fill-mode: both;
+    animation-delay: var(--d, 0s);
+    animation-timing-function: cubic-bezier(.2, .8, .2, 1);
+  }
+  .slide.active .m      { animation-name: mRise; }
+  .slide.active .m-left { animation-name: mLeft; }
+  .slide.active .m-zoom { animation-name: mZoom; }
+  .slide.active .m-pop  { animation-name: mPop;  animation-timing-function: cubic-bezier(.34, 1.56, .64, 1); }
+  .slide.active .m-dice { animation-name: mDice; animation-timing-function: cubic-bezier(.34, 1.56, .64, 1); }
+  /* 짝수 눈: 떨어진 뒤 차례로 튀어오르며 노랗게 */
+  .slide.active .dice .on.m-dice {
+    animation: mDice .7s cubic-bezier(.34, 1.56, .64, 1) var(--d) both,
+               diceOn .6s ease var(--d2) both;
+  }
+  /* 분수: 분자는 위에서, 분모는 아래에서 */
+  .slide.active .m-frac > span {
+    animation: fracTop .6s cubic-bezier(.2, .8, .2, 1) var(--d) both;
+  }
+  .slide.active .m-frac > span:last-child { animation-name: fracBot; }
+
+  @keyframes mRise { from { opacity: 0; transform: translateY(40px); } }
+  @keyframes mLeft { from { opacity: 0; transform: translateX(-70px); } }
+  @keyframes mZoom { from { opacity: 0; transform: scale(.85); } }
+  @keyframes mPop  { from { opacity: 0; transform: scale(.2); } }
+  @keyframes mDice { from { opacity: 0; transform: translateY(-160px) rotate(-200deg); } }
+  @keyframes diceOn {
+    0%   { color: rgba(255, 255, 255, .3); translate: 0 0; scale: 1; }
+    45%  { translate: 0 -28px; scale: 1.15; }
+    100% { color: var(--accent); translate: 0 0; scale: 1; }
+  }
+  @keyframes fracTop { from { opacity: 0; transform: translateY(-36px); } }
+  @keyframes fracBot { from { opacity: 0; transform: translateY(36px); } }
+
+  /* 퀴즈 정답 공개 모션 */
+  .quiz.revealed .choice.correct { animation: correctPop .8s cubic-bezier(.34, 1.56, .64, 1); }
+  @keyframes correctPop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.18) rotate(-2deg); }
+    100% { transform: scale(1.06); }
+  }
+  .quiz.revealed .explain .frac.hl { animation: mPop .6s cubic-bezier(.34, 1.56, .64, 1) .7s both; }
+  .quiz.revealed .sum-grid div { animation: mPop .35s ease-out both; animation-delay: calc(var(--i) * 20ms + .3s); }
+  .quiz.revealed .sum-grid div.seven {
+    animation: mPop .35s ease-out calc(var(--i) * 20ms + .3s) both,
+               sevenOn .5s ease calc(var(--k) * 180ms + 1.3s) both;
+  }
+  @keyframes sevenOn {
+    0%   { background: rgba(255, 255, 255, .08); color: var(--ink); scale: 1; }
+    50%  { scale: 1.35; }
+    100% { background: var(--mint); color: var(--bg); scale: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+
+  /* 하단 진행 표시 */
+  .progress { position: fixed; top: 0; left: 0; height: 8px; background: var(--accent); transition: width .4s; }
+  .nav {
+    position: fixed; right: 24px; bottom: 20px;
+    display: flex; align-items: center; gap: 10px;
+    color: var(--soft); font-size: 18px;
+    opacity: .35; transition: opacity .3s;
+  }
+  .nav:hover { opacity: 1; }
+  .nav button {
+    font: inherit; font-size: 20px; color: var(--ink);
+    background: rgba(255,255,255,.1); border: 1px solid var(--line);
+    border-radius: 10px; padding: 8px 14px; cursor: pointer;
+  }
+  .help { position: fixed; left: 24px; bottom: 20px; color: var(--soft); font-size: 16px; opacity: .35; }
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+
+<div class="deck" id="deck">
+
+  <!-- 1. 표지 -->
+  <section class="slide">
+    <div class="center">
+      <div class="tag">수학 · 확률</div>
+      <h1>확률,<br>우연을 숫자로 읽다</h1>
+      <p class="soft" style="margin-top:40px">오늘의 목표: 확률의 뜻과 기본 성질을 이해하고 직접 계산해 보기</p>
+    </div>
+  </section>
+
+  <!-- 2. 생각 열기 -->
+  <section class="slide">
+    <div class="tag">생각 열기</div>
+    <h2>이런 말, 들어 본 적 있나요?</h2>
+    <ul>
+      <li>“내일 비 올 확률은 <span class="hl">70%</span>입니다.”</li>
+      <li>“동전을 던지면 앞면이 나올 확률은 <span class="hl">반반</span>이야.”</li>
+      <li>“이 게임 아이템 뽑기 확률은 <span class="hl">1%</span>래.”</li>
+    </ul>
+    <p class="soft" style="margin-top:30px">👉 확률은 <b class="hl2">어떤 일이 일어날 가능성</b>을 수로 나타낸 것입니다.</p>
+  </section>
+
+  <!-- 3. 용어 -->
+  <section class="slide">
+    <div class="tag">기본 용어</div>
+    <h2>시행 · 표본공간 · 사건</h2>
+    <div class="row">
+      <div class="box">
+        <p class="hl">시행</p>
+        <p>같은 조건에서 반복할 수 있고, 결과가 우연에 의해 정해지는 실험</p>
+      </div>
+      <div class="box">
+        <p class="hl2">표본공간 S</p>
+        <p>시행에서 나올 수 있는 모든 결과의 집합</p>
+      </div>
+      <div class="box">
+        <p class="hl3">사건</p>
+        <p>표본공간의 부분집합</p>
+      </div>
+    </div>
+    <p class="soft" style="margin-top:40px">예) 주사위 던지기 → S = {1, 2, 3, 4, 5, 6}, 짝수가 나오는 사건 A = {2, 4, 6}</p>
+  </section>
+
+  <!-- 4. 확률의 정의 -->
+  <section class="slide">
+    <div class="tag">확률의 뜻</div>
+    <h2>수학적 확률</h2>
+    <div class="box formula">
+      P(A) =
+      <span class="frac"><span>사건 A가 일어나는 경우의 수</span><span>일어날 수 있는 모든 경우의 수</span></span>
+    </div>
+    <p class="soft" style="margin-top:44px">단, 각 결과가 일어날 가능성이 <b class="hl">모두 같을 때</b> 사용합니다.</p>
+  </section>
+
+  <!-- 5. 예시: 주사위 -->
+  <section class="slide">
+    <div class="tag">예제</div>
+    <h2>주사위를 한 번 던질 때, 짝수가 나올 확률은?</h2>
+    <div class="center" style="align-items:center; gap:50px">
+      <div class="dice">
+        <span class="off">⚀</span><span class="on">⚁</span><span class="off">⚂</span><span class="on">⚃</span><span class="off">⚄</span><span class="on">⚅</span>
+      </div>
+      <div class="formula">
+        P(짝수) = <span class="frac"><span>3</span><span>6</span></span> = <span class="frac hl"><span>1</span><span>2</span></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. 확률의 성질 -->
+  <section class="slide">
+    <div class="tag">확률의 성질</div>
+    <h2>확률은 항상 0과 1 사이</h2>
+    <div class="box formula" style="margin-bottom:44px">0 ≤ P(A) ≤ 1</div>
+    <div class="row">
+      <div class="box">
+        <p class="hl2">반드시 일어나는 사건</p>
+        <p>P = 1</p>
+        <p class="soft">주사위 눈이 6 이하</p>
+      </div>
+      <div class="box">
+        <p class="hl3">절대 일어나지 않는 사건</p>
+        <p>P = 0</p>
+        <p class="soft">주사위 눈이 7</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. 여사건 -->
+  <section class="slide">
+    <div class="tag">여사건의 확률</div>
+    <h2>‘적어도 하나’가 나오면 거꾸로 생각하기</h2>
+    <div class="box formula" style="margin-bottom:44px">
+      <span>P(A<sup style="font-size:.55em">c</sup>) = 1 − P(A)</span>
+    </div>
+    <p>동전 3개를 던질 때 <span class="hl">적어도 1개</span>가 앞면일 확률</p>
+    <p style="margin-top:14px">= 1 − P(모두 뒷면) = 1 − <span class="frac"><span>1</span><span>8</span></span> = <span class="frac hl"><span>7</span><span>8</span></span></p>
+  </section>
+
+  <!-- 8. 덧셈정리 -->
+  <section class="slide">
+    <div class="tag">확률의 덧셈정리</div>
+    <h2>A 또는 B가 일어날 확률</h2>
+    <div class="box formula" style="margin-bottom:40px">
+      P(A ∪ B) = P(A) + P(B) − P(A ∩ B)
+    </div>
+    <p>1~20 카드 중 한 장을 뽑을 때, <span class="hl">2의 배수 또는 3의 배수</span>일 확률</p>
+    <p style="margin-top:14px">
+      = <span class="frac"><span>10</span><span>20</span></span> +
+      <span class="frac"><span>6</span><span>20</span></span> −
+      <span class="frac"><span>3</span><span>20</span></span> =
+      <span class="frac hl"><span>13</span><span>20</span></span>
+      <span class="soft" style="font-size:34px">&nbsp;(겹치는 6의 배수 3장을 한 번 빼기)</span>
+    </p>
+  </section>
+
+  <!-- 9. 곱셈 -->
+  <section class="slide">
+    <div class="tag">확률의 곱셈</div>
+    <h2>서로 영향을 주지 않는 두 사건이 동시에</h2>
+    <div class="box formula" style="margin-bottom:44px">
+      P(A ∩ B) = P(A) × P(B)
+    </div>
+    <p>동전을 던져 <span class="hl2">앞면</span>이 나오고, 주사위를 던져 <span class="hl3">6</span>이 나올 확률</p>
+    <p style="margin-top:14px">
+      = <span class="frac"><span>1</span><span>2</span></span> ×
+      <span class="frac"><span>1</span><span>6</span></span> =
+      <span class="frac hl"><span>1</span><span>12</span></span>
+    </p>
+  </section>
+
+  <!-- 10. 동전 실험 -->
+  <section class="slide">
+    <div class="tag">함께 실험해요</div>
+    <h2 style="margin-bottom:30px">많이 던질수록 앞면 비율은 어디로 갈까?</h2>
+    <div class="sim">
+      <div class="sim-left">
+        <div>
+          <p class="soft" style="font-size:32px">앞면이 나온 비율</p>
+          <div class="big-ratio" id="ratio">—</div>
+        </div>
+        <div class="stat"><span>던진 횟수</span><b id="nTotal">0</b></div>
+        <div class="stat"><span class="hl2">앞면</span><b id="nHead">0</b></div>
+        <div class="stat"><span class="hl3">뒷면</span><b id="nTail">0</b></div>
+        <div class="btns">
+          <button class="btn" data-flip="1">1번</button>
+          <button class="btn" data-flip="10">10번</button>
+          <button class="btn" data-flip="100">100번</button>
+          <button class="btn" data-flip="1000">1000번</button>
+        </div>
+        <button class="btn ghost" id="simReset">처음부터</button>
+      </div>
+      <div class="sim-right">
+        <canvas id="chart" width="900" height="560"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11. 큰수의 법칙 정리 -->
+  <section class="slide">
+    <div class="tag">정리</div>
+    <h2>통계적 확률과 큰수의 법칙</h2>
+    <ul>
+      <li>실제로 여러 번 해 보고 얻은 비율 = <span class="hl">상대도수</span></li>
+      <li>시행 횟수를 <span class="hl2">충분히 크게</span> 하면, 상대도수는 수학적 확률에 가까워집니다.</li>
+      <li>그래서 일기예보, 보험, 게임 확률도 <span class="hl3">많은 자료</span>를 바탕으로 정합니다.</li>
+    </ul>
+  </section>
+
+  <!-- 12. 퀴즈 참여 -->
+  <section class="slide">
+    <div class="tag">퀴즈 참여</div>
+    <h2>휴대폰으로 QR을 찍고 퀴즈에 답해요</h2>
+    <div class="row" style="align-items:center; gap:80px">
+      <div class="qr-box" id="qr" title="클릭하면 학생 화면을 새 탭으로 열어요"></div>
+      <div>
+        <ul>
+          <li>카메라로 QR 코드를 찍어 접속</li>
+          <li>내 <span class="hl">번호</span>를 입력</li>
+          <li>문제가 나오면 답을 골라 제출</li>
+          <li>정답 공개 전까지는 <span class="hl2">바꿀 수 있어요</span></li>
+        </ul>
+        <p class="soft" style="margin-top:20px">수업 코드 <b class="hl" id="sessionCode"></b></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13. 퀴즈 1 -->
+  <section class="slide quiz" data-quiz="1" data-answer="3">
+    <div class="tag">퀴즈 1 / 3 · <span class="live">응답 0명</span></div>
+    <div class="q">서로 다른 주사위 2개를 동시에 던질 때,<br>나온 눈의 합이 <span class="hl">7</span>일 확률은?</div>
+    <div class="choices">
+      <div class="choice"><small>①</small><span class="frac"><span>1</span><span>12</span></span></div>
+      <div class="choice"><small>②</small><span class="frac"><span>1</span><span>9</span></span></div>
+      <div class="choice correct"><small>③</small><span class="frac"><span>1</span><span>6</span></span></div>
+      <div class="choice"><small>④</small><span class="frac"><span>1</span><span>4</span></span></div>
+    </div>
+    <button class="reveal-btn">정답 공개</button>
+    <div class="explain">
+      <div style="display:flex; align-items:center">
+        <div>
+          정답 <b class="hl2">③</b> — 모든 경우는 6 × 6 = 36가지<br>
+          합이 7: (1,6) (2,5) (3,4) (4,3) (5,2) (6,1) → 6가지<br>
+          따라서 <span class="frac"><span>6</span><span>36</span></span> = <span class="frac hl"><span>1</span><span>6</span></span>
+        </div>
+        <div class="sum-grid" id="sumGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 13. 퀴즈 2 -->
+  <section class="slide quiz" data-quiz="2" data-answer="4">
+    <div class="tag">퀴즈 2 / 3 · <span class="live">응답 0명</span></div>
+    <div class="q">동전 4개를 동시에 던질 때,<br><span class="hl">적어도 1개</span>가 앞면이 나올 확률은?</div>
+    <div class="choices">
+      <div class="choice"><small>①</small><span class="frac"><span>1</span><span>2</span></span></div>
+      <div class="choice"><small>②</small><span class="frac"><span>3</span><span>4</span></span></div>
+      <div class="choice"><small>③</small><span class="frac"><span>7</span><span>8</span></span></div>
+      <div class="choice correct"><small>④</small><span class="frac"><span>15</span><span>16</span></span></div>
+    </div>
+    <button class="reveal-btn">정답 공개</button>
+    <div class="explain">
+      정답 <b class="hl2">④</b> — 여사건을 이용!&nbsp; 모두 뒷면일 확률은 <span class="frac"><span>1</span><span>2</span></span>×<span class="frac"><span>1</span><span>2</span></span>×<span class="frac"><span>1</span><span>2</span></span>×<span class="frac"><span>1</span><span>2</span></span> = <span class="frac"><span>1</span><span>16</span></span><br>
+      → 1 − <span class="frac"><span>1</span><span>16</span></span> = <span class="frac hl"><span>15</span><span>16</span></span>
+    </div>
+  </section>
+
+  <!-- 14. 퀴즈 3 -->
+  <section class="slide quiz" data-quiz="3" data-answer="1">
+    <div class="tag">퀴즈 3 / 3 · <span class="live">응답 0명</span></div>
+    <div class="q" style="font-size:46px">주머니에 <span class="hl3">빨간 공 3개</span>, <span class="hl2">파란 공 2개</span>가 있다.<br>1개를 꺼내 색을 확인하고 <span class="hl">다시 넣은 뒤</span> 1개를 또 꺼낼 때,<br>두 번 모두 빨간 공일 확률은?</div>
+    <div class="choices">
+      <div class="choice correct"><small>①</small><span class="frac"><span>9</span><span>25</span></span></div>
+      <div class="choice"><small>②</small><span class="frac"><span>6</span><span>25</span></span></div>
+      <div class="choice"><small>③</small><span class="frac"><span>3</span><span>10</span></span></div>
+      <div class="choice"><small>④</small><span class="frac"><span>3</span><span>5</span></span></div>
+    </div>
+    <button class="reveal-btn">정답 공개</button>
+    <div class="explain">
+      정답 <b class="hl2">①</b> — 다시 넣으므로 두 번째도 처음과 똑같은 상황 (서로 영향 없음)<br>
+      → <span class="frac"><span>3</span><span>5</span></span> × <span class="frac"><span>3</span><span>5</span></span> = <span class="frac hl"><span>9</span><span>25</span></span>
+      <span class="soft" style="font-size:32px">&nbsp;&nbsp;※ 다시 넣지 않으면 <span class="frac"><span>3</span><span>5</span></span>×<span class="frac"><span>2</span><span>4</span></span> = <span class="frac"><span>3</span><span>10</span></span></span>
+    </div>
+  </section>
+
+</div>
+
+<div class="help">← → 넘기기 · F 전체화면 · Enter 정답 공개 · <span id="net">● 연결 확인 중</span></div>
+<div class="nav">
+  <button id="prevBtn">◀</button>
+  <span id="counter"></span>
+  <button id="nextBtn">▶</button>
+  <button id="fsBtn" title="전체화면">⛶</button>
+</div>
+
+<script>
+  /* ---------- 화면 크기에 맞추기 ---------- */
+  const deck = document.getElementById("deck");
+  function fit() {
+    const s = Math.min(innerWidth / 1600, innerHeight / 900);
+    deck.style.transform = `translate(-50%, -50%) scale(${s})`;
+  }
+  addEventListener("resize", fit);
+  fit();
+
+  /* ---------- 슬라이드 이동 ---------- */
+  const slides = [...document.querySelectorAll(".slide")];
+  const progress = document.getElementById("progress");
+  const counter = document.getElementById("counter");
+  let cur = 0;
+
+  function show(i) {
+    cur = Math.max(0, Math.min(slides.length - 1, i));
+    slides.forEach((s, k) => {
+      s.classList.toggle("active", k === cur);
+      s.classList.toggle("prev", k < cur);
+    });
+    progress.style.width = ((cur + 1) / slides.length * 100) + "%";
+    counter.textContent = `${cur + 1} / ${slides.length}`;
+    if (slides[cur].querySelector("#chart")) drawChart();
+    history.replaceState(null, "", "#" + (cur + 1));
+    onSlideChange();
+  }
+  /* ---------- 모션 준비: 슬라이드 안 요소가 차례로 등장 ---------- */
+  const MOTION = [
+    [".tag", "m-left"],
+    ["h1, h2, .q", "m"],
+    ["ul li", "m-left"],
+    [".box, .qr-box", "m-zoom"],
+    [".box > p", "m"],
+    [".formula > .frac", "m-frac"],
+    [".dice span", "m-dice"],
+    ["p .frac.hl", "m-pop"],
+    ["p", "m"],
+    [".choice", "m"],
+    [".reveal-btn", "m-pop"],
+    [".sim-left > *, .sim-right", "m"],
+  ];
+  const ALL = MOTION.map(r => r[0]).join(",");
+  slides.forEach(slide => {
+    let t = 0.1, diceEnd = 0, onCount = 0, prevDice = false;
+    const ons = slide.querySelectorAll(".dice .on").length;
+    slide.querySelectorAll(ALL).forEach(el => {
+      if (el.closest(".explain")) return;
+      const rule = MOTION.find(([sel]) => el.matches(sel));
+      // 주사위가 모두 켜진 뒤에 식이 나오도록
+      if (prevDice && rule[1] !== "m-dice") t = diceEnd + 0.8 + ons * 0.3 + 0.2;
+      prevDice = rule[1] === "m-dice";
+      el.classList.add(rule[1]);
+      el.style.setProperty("--d", t.toFixed(2) + "s");
+      if (rule[1] === "m-dice") diceEnd = t;
+      t += rule[1] === "m-dice" ? 0.12 : rule[1] === "m-pop" ? 0.35 : 0.18;
+    });
+    slide.querySelectorAll(".dice .on").forEach(el => {
+      el.style.setProperty("--d2", (diceEnd + 0.8 + onCount++ * 0.3).toFixed(2) + "s");
+    });
+  });
+
+  const next = () => show(cur + 1);
+  const prev = () => show(cur - 1);
+
+  document.getElementById("nextBtn").onclick = next;
+  document.getElementById("prevBtn").onclick = prev;
+
+  function toggleFS() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  }
+  document.getElementById("fsBtn").onclick = toggleFS;
+
+  document.addEventListener("keydown", e => {
+    if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); next(); }
+    else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === "Home") show(0);
+    else if (e.key === "End") show(slides.length - 1);
+    else if (e.key === "f" || e.key === "F") toggleFS();
+    else if (e.key === "Enter") {
+      if (slides[cur].classList.contains("quiz")) reveal(slides[cur]);
+    }
+  });
+
+  /* ---------- 퀴즈 정답 공개 ---------- */
+  document.querySelectorAll(".reveal-btn").forEach(b => {
+    b.onclick = () => reveal(b.closest(".quiz"));
+  });
+
+  // 퀴즈 1 풀이용 6x6 합 표
+  const grid = document.getElementById("sumGrid");
+  for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) {
+    const d = document.createElement("div");
+    d.textContent = a + b;
+    d.style.setProperty("--i", (a - 1) * 6 + (b - 1));
+    if (a + b === 7) { d.className = "seven"; d.style.setProperty("--k", a - 1); }
+    grid.appendChild(d);
+  }
+
+  /* ---------- 동전 던지기 실험 ---------- */
+  let heads = 0, total = 0, series = [];
+  const $ = id => document.getElementById(id);
+
+  let flipping = false;
+  function flip(n) {
+    if (flipping) return;
+    flipping = true;
+    const frames = n === 1 ? 1 : Math.min(60, n);   // 약 1초에 걸쳐 진행
+    const per = Math.ceil(n / frames);
+    let done = 0;
+    (function stepFlip() {
+      const k = Math.min(per, n - done);
+      for (let i = 0; i < k; i++) {
+        if (Math.random() < 0.5) heads++;
+        total++;
+        series.push(heads / total);
+      }
+      done += k;
+      $("nTotal").textContent = total.toLocaleString();
+      $("nHead").textContent = heads.toLocaleString();
+      $("nTail").textContent = (total - heads).toLocaleString();
+      $("ratio").textContent = (heads / total).toFixed(3);
+      drawChart();
+      if (done < n) requestAnimationFrame(stepFlip);
+      else {
+        flipping = false;
+        send("coin", { added: n, total, heads, ratio: (heads / total).toFixed(4) });
+      }
+    })();
+  }
+  document.querySelectorAll("[data-flip]").forEach(b => b.onclick = () => flip(+b.dataset.flip));
+  $("simReset").onclick = () => {
+    if (flipping) return;
+    heads = total = 0; series = [];
+    ["nTotal", "nHead", "nTail"].forEach(id => $(id).textContent = "0");
+    $("ratio").textContent = "—";
+    drawChart();
+  };
+
+  function drawChart() {
+    const c = $("chart"), g = c.getContext("2d");
+    const W = c.width, H = c.height, L = 70, R = 30, T = 30, B = 60;
+    g.clearRect(0, 0, W, H);
+    g.font = "22px sans-serif";
+    g.fillStyle = "#b8c4e0";
+    g.strokeStyle = "rgba(255,255,255,.12)";
+    g.lineWidth = 1;
+    [0, 0.25, 0.5, 0.75, 1].forEach(v => {
+      const y = T + (1 - v) * (H - T - B);
+      g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke();
+      g.fillText(v.toFixed(2), 8, y + 7);
+    });
+    // 1/2 기준선
+    const yHalf = T + 0.5 * (H - T - B);
+    g.setLineDash([10, 8]);
+    g.strokeStyle = "#ffb703"; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(L, yHalf); g.lineTo(W - R, yHalf); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = "#ffb703";
+    g.fillText("확률 1/2", W - R - 100, yHalf - 12);
+
+    g.fillStyle = "#b8c4e0";
+    if (series.length === 0) {
+      g.fillText("버튼을 눌러 동전을 던져 보세요", L + 20, T + 40);
+      return;
+    }
+    g.fillText("1번", L, H - 18);
+    const label = `${series.length.toLocaleString()}번 →`;
+    g.fillText(label, W - R - g.measureText(label).width, H - 18);
+
+    // 상대도수 선
+    const n = series.length, step = Math.max(1, Math.floor(n / 900));
+    g.strokeStyle = "#2ec4b6"; g.lineWidth = 4;
+    g.beginPath();
+    for (let i = 0; i < n; i += step) {
+      const x = L + (n === 1 ? 0 : i / (n - 1)) * (W - L - R);
+      const y = T + (1 - series[i]) * (H - T - B);
+      i === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+    }
+    const lastY = T + (1 - series[n - 1]) * (H - T - B);
+    g.lineTo(W - R, lastY);
+    g.stroke();
+  }
+
+  /* ---------- 구글 시트(Apps Script 웹 앱) 연동 ---------- */
+  const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwDv_x7keUEPfhnlJywdatcE2DEH3Aa5Hb8vWmi_pTK0ma5iMoShOUxaHQgpwr_GrfiCg/exec";
+
+  // 수업 코드: 이 탭을 여는 동안 유지 (새로고침해도 같음)
+  const SESSION = (() => {
+    let s = null;
+    try { s = sessionStorage.getItem("probSession"); } catch (e) {}
+    if (!s) {
+      const d = new Date(), A = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+      let r = "";
+      for (let i = 0; i < 4; i++) r += A[Math.floor(Math.random() * A.length)];
+      s = `${d.getMonth() + 1}${String(d.getDate()).padStart(2, "0")}-${r}`;
+      try { sessionStorage.setItem("probSession", s); } catch (e) {}
+    }
+    return s;
+  })();
+  const STUDENT_URL = `${WEB_APP_URL}?page=student&s=${encodeURIComponent(SESSION)}`;
+
+  const netEl = document.getElementById("net");
+  function setNet(ok, text) {
+    netEl.textContent = "● " + text;
+    netEl.style.color = ok ? "#2ec4b6" : "#ff6b6b";
+  }
+
+  // 기록 보내기 (POST)
+  function send(type, data = {}) {
+    const body = new URLSearchParams({ type, session: SESSION, ...data });
+    fetch(WEB_APP_URL, { method: "POST", mode: "no-cors", body })
+      .catch(() => setNet(false, "보내기 실패"));
+  }
+
+  // 응답 현황 읽기 (JSONP: 파일로 열어도 동작)
+  let jsonpN = 0;
+  function jsonp(params) {
+    return new Promise((resolve, reject) => {
+      const cb = "__probCb" + (++jsonpN);
+      const tag = document.createElement("script");
+      const timer = setTimeout(() => { done(); reject(new Error("timeout")); }, 10000);
+      function done() { clearTimeout(timer); delete window[cb]; tag.remove(); }
+      window[cb] = data => { done(); resolve(data); };
+      tag.onerror = () => { done(); reject(new Error("load")); };
+      tag.src = WEB_APP_URL + "?" + new URLSearchParams({ ...params, callback: cb });
+      document.body.appendChild(tag);
+    });
+  }
+
+  // 참여 슬라이드: QR 코드와 수업 코드
+  document.getElementById("sessionCode").textContent = SESSION;
+  const qrEl = document.getElementById("qr");
+  if (window.QRCode) {
+    new QRCode(qrEl, { text: STUDENT_URL, width: 380, height: 380, correctLevel: QRCode.CorrectLevel.M });
+  } else {
+    qrEl.innerHTML = `<div class="qr-fallback">QR 코드를 만들지 못했어요 (인터넷 연결 확인).<br><br>${STUDENT_URL}</div>`;
+  }
+  qrEl.onclick = () => window.open(STUDENT_URL, "_blank");
+
+  // 퀴즈 보기마다 응답 수 막대
+  document.querySelectorAll(".choice").forEach(c =>
+    c.insertAdjacentHTML("beforeend", '<div class="cnt"></div><div class="bar"><i></i></div>'));
+
+  // 지금 TV에 떠 있는 퀴즈를 알려 줌 → 학생 화면에 그 문제가 나타남
+  let lastCurrent = null;
+  function onSlideChange() {
+    const s = slides[cur];
+    const quiz = s.dataset.quiz || "0";
+    const revealed = s.classList.contains("revealed");
+    const key = quiz + (revealed ? "r" : "");
+    if (key !== lastCurrent) {
+      lastCurrent = key;
+      send("current", { quiz, revealed: revealed ? 1 : 0 });
+    }
+    if (s.dataset.quiz) pollQuiz();
+  }
+
+  // 정답 공개: 화면 표시 + 기록 + 응답 분포 불러오기
+  function reveal(s) {
+    if (!s || s.classList.contains("revealed")) return;
+    s.classList.add("revealed");
+    lastCurrent = s.dataset.quiz + "r";
+    send("reveal", { quiz: s.dataset.quiz, answer: s.dataset.answer });
+    setTimeout(pollQuiz, 1500);
+    setTimeout(pollQuiz, 4000);
+  }
+
+  let polling = false;
+  function pollQuiz() {
+    const s = slides[cur];
+    if (!s.dataset.quiz || polling) return;
+    polling = true;
+    jsonp({ action: "results", session: SESSION, quiz: s.dataset.quiz })
+      .then(r => { setNet(true, "연결됨"); showResults(s, r); })
+      .catch(() => setNet(false, "연결 안 됨"))
+      .finally(() => { polling = false; });
+  }
+
+  function showResults(s, r) {
+    s.querySelector(".live").textContent = `응답 ${r.total}명`;
+    s.querySelectorAll(".choice").forEach((c, i) => {
+      const n = r.counts[i] || 0;
+      const pct = r.total ? Math.round(n / r.total * 100) : 0;
+      c.querySelector(".cnt").textContent = `${n}명 · ${pct}%`;
+      c.querySelector(".bar i").style.width = pct + "%";
+    });
+  }
+
+  setInterval(pollQuiz, 3000);
+  jsonp({ action: "results", session: SESSION, quiz: 0 })
+    .then(() => setNet(true, "연결됨"))
+    .catch(() => setNet(false, "연결 안 됨"));
+
+  /* ---------- 시작 ---------- */
+  show((parseInt(location.hash.slice(1)) || 1) - 1);
+</script>
+</body>
+</html>
